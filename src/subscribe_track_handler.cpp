@@ -35,13 +35,13 @@ namespace quicr {
             if (dgram_buffer_ >> status_msg) {
                 subscribe_track_metrics_.objects_received++;
 
-                ObjectStatusReceived(
-                  status_msg.group_id,
-                  status_msg.object_id,
-                  status_msg.priority.value_or(priority_), // TODO: This should be publisher priority.
-                  status_msg.status,
-                  std::move(status_msg.extensions),
-                  std::move(status_msg.immutable_extensions));
+                ObjectStatusReceived(status_msg.group_id,
+                                     status_msg.object_id,
+                                     status_msg.publisher_priority.value_or(
+                                       subscriber_priority_), // TODO: This should be publisher priority.
+                                     status_msg.status,
+                                     std::move(status_msg.extensions),
+                                     std::move(status_msg.immutable_extensions));
             }
             return;
         }
@@ -70,43 +70,66 @@ namespace quicr {
         }
     }
 
-    void SubscribeTrackHandler::Pause() noexcept
+    bool SubscribeTrackHandler::Pause()
     {
         auto session = GetSession().lock();
+        if (!session) {
+            throw std::runtime_error("Handlers must be registered to a session to perform track actions");
+        }
+
         const auto request_stream = GetRequestStream();
-        if (!session || status_ == Status::kPaused || status_ == Status::kNotConnected || request_stream == nullptr) {
-            return;
+        if (status_ == Status::kPaused || status_ == Status::kNotConnected || request_stream == nullptr) {
+            return false;
         }
 
         status_ = Status::kPaused;
-        session->SendRequestUpdate(request_stream, TrackHash(GetFullTrackName()), std::nullopt, GetPriority(), false);
+        session->SendRequestUpdate(
+          request_stream, TrackHash(GetFullTrackName()), std::nullopt, GetSubscriberPriority(), false);
+
+        return true;
     }
 
-    void SubscribeTrackHandler::Resume() noexcept
+    bool SubscribeTrackHandler::Resume()
     {
         auto session = GetSession().lock();
+        if (!session) {
+            throw std::runtime_error("Handlers must be registered to a session to perform track actions");
+        }
+
         const auto request_stream = GetRequestStream();
-        if (!session || request_stream == nullptr) {
-            return;
+        if (request_stream == nullptr) {
+            return false;
         }
 
         if (status_ != Status::kPaused) {
-            return;
+            return false;
         }
 
         status_ = Status::kOk;
-        session->SendRequestUpdate(request_stream, TrackHash(GetFullTrackName()), std::nullopt, GetPriority(), true);
+        session->SendRequestUpdate(
+          request_stream, TrackHash(GetFullTrackName()), std::nullopt, GetSubscriberPriority(), true);
+
+        return true;
     }
 
-    void SubscribeTrackHandler::RequestNewGroup(uint64_t group_id) noexcept
+    bool SubscribeTrackHandler::RequestNewGroup(uint64_t group_id)
     {
         auto session = GetSession().lock();
-        const auto request_stream = GetRequestStream();
-        if (!session || status_ != Status::kOk || !support_new_group_request_ || request_stream == nullptr) {
-            return;
+        if (!session) {
+            throw std::runtime_error("Handlers must be registered to a session to perform track actions");
         }
 
-        session->SendRequestUpdate(request_stream, TrackHash(GetFullTrackName()), group_id, GetPriority(), true);
+        const auto request_stream = GetRequestStream();
+        if ((status_ != Status::kOk && status_ != Status::kPaused) || !support_new_group_request_ ||
+            request_stream == nullptr) {
+            return false;
+        }
+
+        // Keep the paused forwarding state. A new-group request must not resume the publisher.
+        session->SendRequestUpdate(
+          request_stream, TrackHash(GetFullTrackName()), group_id, GetSubscriberPriority(), status_ == Status::kOk);
+
+        return true;
     }
 
     void SubscribeTrackHandler::RequestOkReceived(const messages::Parameters& params)
