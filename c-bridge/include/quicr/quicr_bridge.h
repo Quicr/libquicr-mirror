@@ -238,6 +238,8 @@ extern "C"
         uint32_t tick_service_sleep_delay_us;
         /** Enable debug logging (default: false) */
         bool debug_logs;
+        /** PEM CA bundle for server certificate and hostname verification; empty disables verification. */
+        char tls_root_trust_filename[QBRIDGE_MAX_FILENAME_LEN];
     } qbridge_client_config_t;
 
     /**
@@ -266,6 +268,7 @@ extern "C"
         uint64_t start_object_id;                  /**< Start object ID */
         uint64_t end_group_id;                     /**< End group ID */
         uint64_t end_object_id;                    /**< End object ID */
+        uint64_t rendezvous_timeout_ms;            /**< Wait for a publisher; zero means do not wait. */
     } qbridge_subscribe_track_config_t;
 
     /**

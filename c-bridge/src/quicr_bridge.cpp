@@ -20,6 +20,7 @@
 #include <quicr/track_name.h>
 
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -156,6 +157,7 @@ namespace {
             if (strlen(c_config->tls_key_filename) > 0) {
                 config.transport_config.tls_key_filename = c_config->tls_key_filename;
             }
+            config.transport_config.tls_root_trust_filename = c_config->tls_root_trust_filename;
             config.transport_config.debug = c_config->debug_logs;
             config.transport_config.time_queue_max_duration = 50000; // Set to 50 seconds to handle TTLs up to 50000ms
         }
@@ -215,9 +217,9 @@ class BridgeClient : public quicr::Session::ClientCallbacks
         }
     }
 
-    quicr::Expected<void, quicr::Error<quicr::ErrorCode>> ServerSetupReceived(
+    quicr::Expected<void, quicr::Error<quicr::ErrorCode>> SetupReceived(
       [[maybe_unused]] const std::shared_ptr<quicr::Session>& session,
-      [[maybe_unused]] const quicr::ServerSetupAttributes& server_setup_attributes) override
+      [[maybe_unused]] const quicr::SetupAttributes& setup_attributes) override
     {
         return {};
     }
@@ -287,7 +289,7 @@ class BridgePublishTrackHandler : public quicr::PublishTrackHandler
                               qbridge_object_published_callback_t callback,
                               qbridge_publish_status_callback_t status_cb,
                               void* data)
-      : quicr::PublishTrackHandler(full_track_name, track_mode, default_priority, default_ttl)
+      : quicr::PublishTrackHandler(full_track_name, track_mode, default_priority, default_priority, default_ttl)
       , published_callback(callback)
       , status_callback(status_cb)
       , user_data(data)
@@ -491,6 +493,11 @@ struct qbridge_subscribe_track_handler
                                                               cpp_group_order_from_c(config->group_order),
                                                               callback,
                                                               data);
+            if (config->rendezvous_timeout_ms >
+                static_cast<std::uint64_t>(std::numeric_limits<std::chrono::milliseconds::rep>::max())) {
+                throw std::invalid_argument("Rendezvous timeout exceeds supported duration");
+            }
+            cpp_handler->SetRendezvousTimeout(std::chrono::milliseconds{ config->rendezvous_timeout_ms });
         }
     }
 };

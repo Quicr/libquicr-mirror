@@ -1,6 +1,6 @@
 # QuicR C Bridge
 
-The QuicR C Bridge provides a C API that wraps the C++ QuicR library functionality, 
+The QuicR C Bridge provides a C API that wraps the C++ QuicR library functionality,
 allowing C applications to use QuicR for media over QUIC transport.
 
 ## Architecture
@@ -22,15 +22,23 @@ QuicR C++ Library
 
 ### Using CMake
 
-To build the C Bridge:
+Enable the C Bridge with `-DQUICR_BUILD_C_BRIDGE=ON`. This option is required when
+libquicr is included as a dependency because the C Bridge is disabled for non-top-level builds.
 
 ```bash
 # Build everything including C Bridge
-cmake -DQUICR_BUILD_C_BRIDGE=ON -B build .
+cmake -B build -DQUICR_BUILD_C_BRIDGE=ON
 cmake --build build
 
 # Build only C Bridge
 make c-bridge-only
+```
+
+Installed CMake packages expose the bridge as `quicr::bridge`:
+
+```cmake
+find_package(quicr CONFIG REQUIRED)
+target_link_libraries(application PRIVATE quicr::bridge)
 ```
 
 ### Using Makefile
@@ -66,9 +74,7 @@ The `examples/` directory contains complete working examples:
 - **`fetch.c`** - Example of fetching objects on demand
 - **`file_transfer.c`** - File transfer application demonstrating data streaming
 
-See [examples/README.md](examples/README.md) for details. for detailed instructions.
-
-
+See [examples/README.md](examples/README.md) for detailed instructions.
 
 ## License
 
