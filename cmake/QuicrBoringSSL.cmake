@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2024 Cisco Systems
+# SPDX-License-Identifier: BSD-2-Clause
+
 # Mirror-only: BoringSSL as the OpenSSL provider (default on Android).
 # Included from QuicrDependencies.cmake before picotls/picoquic are fetched.
 
